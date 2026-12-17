@@ -4,7 +4,7 @@ Sudoku Collective is an open source Web API that is used to learn frontend clien
 
 ## Requirements
 
-- [.Net 8.0](https://dotnet.microsoft.com/download/dotnet/8.0)
+- [.NET 11.0 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
 - [Docker](https://www.docker.com/) (recommended for easier setup)
 
 **Or for local development without Docker:**
