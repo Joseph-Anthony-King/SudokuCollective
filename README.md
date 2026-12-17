@@ -38,7 +38,7 @@ The easiest way to get started is using Docker Compose, which will set up all re
    This will start:
    - **API Server** - Available at `http://localhost:5000` (HTTP) and `https://localhost:5001` (HTTPS)
    - **PostgreSQL Database** - Available at `localhost:5432`
-   - **Redis Cache** - Available at `localhost:6379`
+   - **Redis Cache** - Available at `localhost:6380` on the host
    - **PGAdmin** - Database administration tool available at `http://localhost:8080`
 
 4. **Initialize the database**
@@ -59,6 +59,18 @@ The easiest way to get started is using Docker Compose, which will set up all re
 
 In the API project you will find a **dummysettings.json** file that is a stand in for the **appsettings.json** file that configures the project.  Additionally you will find dummy files for the **appsettings.Development.json**, **appsettings.Staging.json**, and **appsettings.Production.json** files and **appsettings.Test.json** in the Test project.  Simply rename the **dummysettings.json** to **appsettings.json** and place your value where it states **[Your value here]**.  Following the same process for the respective appsetting environment files.
 
+#### Redis for host development
+
+When running the API directly on Windows or Linux, the Development settings template uses `127.0.0.1:6379,DefaultDatabase=0`. This explicitly uses IPv4, avoiding `localhost` resolving to an unavailable IPv6 listener. On Windows, run Redis in Docker with port 6379 published to the host; on Linux, run a native Redis server listening on IPv4 port 6379. Start Redis before starting the API. For example, to create a Redis container on Windows:
+
+```bash
+docker run -d --name redis-server -p 6379:6379 redis
+```
+
+If that container already exists, start it with `docker start redis-server` instead. Verify it with `docker exec redis-server redis-cli ping`; for native Redis, use `redis-cli ping`. Both should return `PONG`. If you already have an `appsettings.Development.json`, check its `ConnectionStrings:CacheConnection` value; changing the template does not update existing settings.
+
+When both the API and Redis run in Docker Compose, the API instead uses `redis_server:6379` on the Compose network. Compose publishes Redis on host port 6380, so a host-run API using that Redis instance must use `localhost:6380,DefaultDatabase=0` instead. Environment variables such as `ConnectionStrings__CacheConnection` can override the Development setting.
+
 There is also a dummy file for docker-compose, **docker-compose-dummy.yml**.  Simply rename **docker-compose-dummy.yml** to **docker-compose.yml** and place your values for **POSTGRES_USER**, **POSTGRES_PASSWORD**, **POSTGRES_DB**, **ConnectionStrings_DatabaseConnection**, and **ConnectionStrings_CacheConnection** where it states **[Your value here]**.
 
 For the **License** field in **DefaultAdminApp**, **DefaultClientApp**, and **DefaultSandboxApp** you can enter a hexadecimal value, random values can be generated [here](https://www.guidgenerator.com/online-guid-generator.aspx), braces shouldn't be included and you should use hyphens.
@@ -77,7 +89,7 @@ The application uses Docker Compose to orchestrate the following services:
 |---------|-------------|------|---------|
 | **sudokucollective.api** | Main API application | 5000 (HTTP), 5001 (HTTPS) | Core Web API |
 | **postgres_server** | PostgreSQL database | 5432 | Data persistence |
-| **redis_server** | Redis cache | 6379 | Caching and session storage |
+| **redis_server** | Redis cache | 6380 (host), 6379 (Compose network) | Caching and session storage |
 | **pgadmin** | Database administration | 8080 | Database management interface |
 
 ### Useful Docker Commands

@@ -83,6 +83,7 @@ namespace SudokuCollective.Test.TestCases.Repositories
         public async Task GetGamesById()
         {
             // Arrange
+            context.ChangeTracker.Clear();
 
             // Act
             var result = await sut.GetAsync(1);
@@ -90,6 +91,9 @@ namespace SudokuCollective.Test.TestCases.Repositories
             // Assert
             Assert.That(result.IsSuccess, Is.True);
             Assert.That((Game)result.DomainObject, Is.InstanceOf<Game>());
+            var cells = ((Game)result.DomainObject).SudokuMatrix.SudokuCells;
+            Assert.That(cells, Has.Count.EqualTo(81));
+            Assert.That(cells.All(cell => cell.Id > 0), Is.True);
         }
 
         [Test, Category("Repository")]
