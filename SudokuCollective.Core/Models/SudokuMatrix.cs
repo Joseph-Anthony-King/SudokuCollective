@@ -663,7 +663,8 @@ namespace SudokuCollective.Core.Models
 
         public virtual bool IsSolved()
         {
-            if (FirstColumnDisplayedValues.Count == 9 && SecondColumnDisplayedValues.Count == 9
+            if (SudokuCells.Count == 81 && SudokuCells.All(cell => cell.DisplayedValue >= 1 && cell.DisplayedValue <= 9)
+                && FirstColumnDisplayedValues.Count == 9 && SecondColumnDisplayedValues.Count == 9
                 && ThirdColumnDisplayedValues.Count == 9 && FourthColumnDisplayedValues.Count == 9
                 && FifthColumnDisplayedValues.Count == 9 && SixthColumnDisplayedValues.Count == 9
                 && SeventhColumnDisplayedValues.Count == 9 && EighthColumnDisplayedValues.Count == 9

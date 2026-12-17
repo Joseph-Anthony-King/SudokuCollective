@@ -3,6 +3,7 @@ using System.Linq;
 using System.Collections.Generic;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.Extensions.Configuration;
@@ -15,6 +16,7 @@ namespace SudokuCollective.Data.Models
 {
     public class DatabaseContext : DbContext, IDatabaseContext
     {
+        private static readonly IMaterializationInterceptor MatrixMaterializationInterceptor = new SudokuMatrixMaterializationInterceptor();
         private readonly IConfiguration _configuration;
         private readonly IWebHostEnvironment _environment;
         private readonly string _key;
@@ -47,6 +49,25 @@ namespace SudokuCollective.Data.Models
         public DbSet<User> Users { get; set; }
         public DbSet<UserRole> UsersRoles { get; set; }
         public DbSet<UserApp> UsersApps { get; set; }
+
+        protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+        {
+            optionsBuilder.AddInterceptors(MatrixMaterializationInterceptor);
+        }
+
+        private sealed class SudokuMatrixMaterializationInterceptor : IMaterializationInterceptor
+        {
+            public object InitializedInstance(MaterializationInterceptionData materializationData, object entity)
+            {
+                if (entity is SudokuMatrix matrix)
+                {
+                    // The constructor creates a new puzzle; EF will populate the saved cells separately.
+                    matrix.SudokuCells.Clear();
+                }
+
+                return entity;
+            }
+        }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
