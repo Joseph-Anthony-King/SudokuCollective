@@ -19,6 +19,7 @@ using SudokuCollective.Data.Models.Params;
 using SudokuCollective.Data.Models.Payloads;
 using SudokuCollective.Data.Models.Results;
 using SudokuCollective.Data.Services;
+using SudokuCollective.Repos;
 using SudokuCollective.Test.Repositories;
 using SudokuCollective.Test.Services;
 using SudokuCollective.Test.TestData;
@@ -372,12 +373,64 @@ namespace SudokuCollective.Test.TestCases.Services
             Assert.That(checkValue, Is.EqualTo(updatedValue));
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        [Category("Services")]
+        public async Task CheckReloadedGame(bool solved)
+        {
+            context.ChangeTracker.Clear();
+            var repository = new GamesRepository<Game>(
+                context,
+                mockedRequestService.SuccessfulRequest.Object,
+                Mock.Of<ILogger<GamesRepository<Game>>>());
+            var loaded = (Game)(await repository.GetAsync(1)).DomainObject;
+            var cells = loaded.SudokuMatrix.SudokuCells
+                .Where(cell => cell.Id > 0)
+                .Select(cell => new SudokuCell(
+                    cell.Id, cell.Index, cell.Column, cell.Region, cell.Row,
+                    cell.Value, cell.Value, cell.Hidden, cell.SudokuMatrixId))
+                .ToList();
+            if (!solved)
+            {
+                cells.First(cell => cell.Hidden).DisplayedValue = 0;
+            }
+
+            request.Payload = new GamePayload(cells);
+            context.ChangeTracker.Clear();
+            var service = new GamesService(
+                repository,
+                mockedAppsRepository.SuccessfulRequest.Object,
+                mockedUsersRepository.SuccessfulRequest.Object,
+                mockedDifficultiesRepositorySuccessful.SuccessfulRequest.Object,
+                mockedRequestService.SuccessfulRequest.Object,
+                mockedJobClient.Object,
+                mockedDataJobs.Object,
+                mockedLogger.Object);
+
+            var result = await service.CheckAsync(1, request);
+
+            Assert.That(result.IsSuccess, Is.True, result.Message);
+            Assert.That(result.Message, Is.EqualTo(solved ? "Game was solved." : "Game was not solved."));
+            context.ChangeTracker.Clear();
+            var saved = (Game)(await repository.GetAsync(1)).DomainObject;
+            Assert.That(saved.SudokuMatrix.SudokuCells, Has.Count.EqualTo(81));
+            Assert.That(saved.ContinueGame, Is.EqualTo(!solved));
+            var submitted = cells.First(cell => cell.Hidden);
+            Assert.That(saved.SudokuMatrix.SudokuCells.Single(cell => cell.Id == submitted.Id).DisplayedValue,
+                Is.EqualTo(submitted.DisplayedValue));
+        }
+
         [Test, Category("Services")]
         public async Task NoteWhenGameIsSolvedOnUpdate()
         {
             // Arrange
             var gameId = 2;
-            GamePayload = TestObjects.GetSolvedGamePayload();
+            var cells = context.Games.First(game => game.Id == gameId).SudokuMatrix.SudokuCells
+                .Select(cell => new SudokuCell(
+                    cell.Id, cell.Index, cell.Column, cell.Region, cell.Row,
+                    cell.Value, cell.Value, cell.Hidden, cell.SudokuMatrixId))
+                .ToList();
+            GamePayload = new GamePayload(cells);
             request.Payload = GamePayload;
 
             // Act
